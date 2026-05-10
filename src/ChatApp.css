@@ -1,0 +1,99 @@
+/* @aily-ui/chat-app · 用 @aily-ui/tokens var(--ak-*) · 不 hardcode 色 */
+
+.ak-chat-app {
+  display: block;
+  background: var(--ak-bg);
+  color: var(--ak-fg);
+  min-height: 100vh;
+  width: 100%;
+  max-width: 480px;
+  margin-inline: auto;
+  position: relative;
+}
+
+.ak-chat-app-root {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.ak-chat-app-loading {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--ak-text-sm);
+  color: var(--ak-fg-secondary, var(--ak-fg-muted));
+}
+
+.ak-chat-app-header {
+  background: color-mix(in srgb, var(--ak-bg) 85%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  padding: var(--ak-space-2) var(--ak-space-3);
+  gap: var(--ak-space-2);
+  border-bottom: 1px solid var(--ak-border-subtle);
+  padding-top: max(var(--ak-space-2), env(safe-area-inset-top));
+}
+
+.ak-chat-app-header__info {
+  flex: 1;
+  min-width: 0;
+}
+
+.ak-chat-app-header__name {
+  font-weight: var(--ak-weight-semibold);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ak-chat-app-header__session {
+  font-size: 11px;
+  color: var(--ak-fg-secondary, var(--ak-fg-muted));
+}
+
+.ak-chat-app-header__user {
+  font-size: 10px;
+  color: color-mix(in srgb, var(--ak-fg-secondary, var(--ak-fg-muted)) 70%, transparent);
+}
+
+.ak-chat-app-header__btn {
+  padding: 0 var(--ak-space-3);
+  height: 36px;
+  font-size: 13px;
+  font-weight: var(--ak-weight-medium);
+  color: var(--ak-fg-secondary, var(--ak-fg-muted));
+  background: transparent;
+  border: 0;
+  border-radius: var(--ak-radius-md);
+  cursor: pointer;
+}
+
+.ak-chat-app-header__btn:hover:not(:disabled) {
+  color: var(--ak-fg);
+}
+
+.ak-chat-app-header__btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ak-chat-app-history {
+  padding: var(--ak-space-4) var(--ak-space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ak-space-3);
+}
+
+.ak-chat-app-typing {
+  display: flex;
+  justify-content: flex-start;
+}
+
+body.no-body-scroll {
+  overflow: hidden;
+}

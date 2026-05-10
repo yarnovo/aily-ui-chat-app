@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>@aily-ui/chat-app · demo</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/yarnovo/aily-ui-tokens@main/src/tokens.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/yarnovo/aily-ui-tokens@main/src/tokens.dark.css" />
+<link rel="stylesheet" href="../src/ChatApp.css" />
+<style>
+  body {
+    font-family: var(--ak-font-sans, system-ui, -apple-system, sans-serif);
+    background: var(--ak-bg);
+    color: var(--ak-fg);
+    margin: 0;
+    padding: 0;
+  }
+  .stage {
+    max-width: 480px;
+    margin: 0 auto;
+    border: 1px solid var(--ak-border-subtle);
+    min-height: 100vh;
+    background: var(--ak-bg);
+  }
+  .ak-chat-bubble-row {
+    display: flex;
+    margin: var(--ak-space-2) 0;
+  }
+  .ak-chat-bubble-row--user {
+    justify-content: flex-end;
+  }
+  .ak-chat-bubble {
+    padding: 8px 12px;
+    border-radius: 16px;
+    max-width: 75%;
+    line-height: 1.5;
+    word-break: break-word;
+  }
+  .ak-chat-bubble--user {
+    background: var(--ak-fg);
+    color: var(--ak-bg);
+  }
+  .ak-chat-bubble--assistant {
+    background: var(--ak-bg-elevated, var(--ak-bg-subtle, #f4f4f5));
+    color: var(--ak-fg);
+  }
+  .input-bar {
+    display: flex;
+    gap: 8px;
+    padding: 12px;
+    border-top: 1px solid var(--ak-border-subtle);
+    background: var(--ak-bg);
+  }
+  .input-bar input {
+    flex: 1;
+    padding: 8px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--ak-border-subtle);
+    background: var(--ak-bg);
+    color: var(--ak-fg);
+    font-size: 14px;
+  }
+  .input-bar button {
+    padding: 8px 16px;
+    border-radius: 999px;
+    border: 0;
+    background: var(--ak-fg);
+    color: var(--ak-bg);
+    cursor: pointer;
+    font-weight: 500;
+  }
+  .back-to-index {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 100;
+    padding: 8px 16px;
+    background: var(--ak-bg-elevated, #fff);
+    border: 1px solid var(--ak-border-subtle);
+    border-radius: var(--ak-radius-full, 999px);
+    color: var(--ak-fg-muted, #666);
+    text-decoration: none;
+    font-size: var(--ak-text-sm, 13px);
+    box-shadow: var(--ak-shadow-sm, 0 1px 2px rgba(0,0,0,0.05));
+  }
+  .toggle {
+    position: fixed;
+    top: 64px;
+    right: 16px;
+    padding: 6px 12px;
+    border-radius: var(--ak-radius-full, 999px);
+    background: var(--ak-fg);
+    color: var(--ak-bg);
+    border: 0;
+    font-size: var(--ak-text-sm, 13px);
+    cursor: pointer;
+    z-index: 100;
+  }
+  .ak-chat-app-root {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+  .body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+  }
+  .typing {
+    color: var(--ak-fg-secondary, var(--ak-fg-muted));
+    font-size: 13px;
+    padding: 8px 12px;
+  }
+</style>
+</head>
+<body>
+  <a href="https://yarnovo.github.io/aily-ui-core/" class="back-to-index">← 回 aily-ui 总站</a>
+  <button class="toggle" id="t">切换暗色</button>
+
+  <div class="stage">
+    <div class="ak-chat-app-root">
+      <header class="ak-chat-app-header" data-testid="chat-header">
+        <div class="ak-chat-app-header__info">
+          <div class="ak-chat-app-header__name">小喜 (demo · stub agent)</div>
+          <div class="ak-chat-app-header__session">会话 s_demo123</div>
+          <div class="ak-chat-app-header__user">U u_demo</div>
+        </div>
+        <button class="ak-chat-app-header__btn">重开</button>
+        <button class="ak-chat-app-header__btn">退出</button>
+      </header>
+
+      <div class="body" data-testid="chat-history">
+        <div class="ak-chat-bubble-row">
+          <div class="ak-chat-bubble ak-chat-bubble--assistant">你好 · 我是小喜。<br/>你想找对象吗？跟我聊聊你 · 我帮你看看。</div>
+        </div>
+        <div class="ak-chat-bubble-row ak-chat-bubble-row--user">
+          <div class="ak-chat-bubble ak-chat-bubble--user">想 · 我 30 岁 · 程序员</div>
+        </div>
+        <div class="ak-chat-bubble-row">
+          <div class="ak-chat-bubble ak-chat-bubble--assistant" id="streamed">好 · 给我介绍一下你平时怎么过周末?</div>
+        </div>
+        <div class="typing" id="typing" style="display:none">小喜正在打字...</div>
+      </div>
+
+      <div class="input-bar">
+        <input id="input" placeholder="跟小喜聊聊..." />
+        <button id="send">发送</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // 暗色切换
+  document.getElementById('t').onclick = () => {
+    document.documentElement.classList.toggle('dark')
+  }
+  // stub agent api · 真模拟 SSE 延迟回复
+  const replies = [
+    '哦 · 程序员一般工作日忙 · 你周末干嘛 · 在家打游戏还是出门?',
+    '听起来你性格挺安静 · 那你想找一个什么样的姑娘呢?',
+    '好的 · 我先记下来 · 你介意女生比你年纪小一点吗?',
+  ]
+  let n = 0
+  document.getElementById('send').onclick = () => {
+    const inp = document.getElementById('input')
+    const text = inp.value.trim()
+    if (!text) return
+    const body = document.querySelector('.body')
+    const userRow = document.createElement('div')
+    userRow.className = 'ak-chat-bubble-row ak-chat-bubble-row--user'
+    userRow.innerHTML = `<div class="ak-chat-bubble ak-chat-bubble--user"></div>`
+    userRow.querySelector('.ak-chat-bubble').textContent = text
+    body.appendChild(userRow)
+    inp.value = ''
+    document.getElementById('typing').style.display = 'block'
+    setTimeout(() => {
+      document.getElementById('typing').style.display = 'none'
+      const reply = replies[n % replies.length]
+      n++
+      const aRow = document.createElement('div')
+      aRow.className = 'ak-chat-bubble-row'
+      aRow.innerHTML = `<div class="ak-chat-bubble ak-chat-bubble--assistant"></div>`
+      aRow.querySelector('.ak-chat-bubble').textContent = reply
+      body.appendChild(aRow)
+      body.scrollTop = body.scrollHeight
+    }, 800)
+  }
+  document.getElementById('input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') document.getElementById('send').click()
+  })
+</script>
+</body>
+</html>
