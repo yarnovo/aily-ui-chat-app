@@ -5,11 +5,15 @@
  *  - sendCode / verifyCode 经 props.authApi
  *  - verify 成功 · 解出 jwt + user · 落 localStorage · onLoggedIn()
  *  - error toast: 无 toast 库时降级到 alert
+ *
+ * 老板 5-10 DEFECT-001 三期 · sendCode adapter 抛 SendCodeError 时 ·
+ * 真 catch + formatSendError 真翻译 (isv.BUSINESS_LIMIT_CONTROL → 友好中文)。
  */
 
 import { LoginFlow } from '@aily-ui/auth-login'
 import type { AuthApiAdapter, VerifyCodeResponse } from './types'
 import { type AuthStore, login } from './auth'
+import { SendCodeError, formatSendError } from './sendError'
 
 export interface LoginPageProps {
   store: AuthStore
@@ -37,9 +41,17 @@ export function LoginPage({
       title={agentName}
       subtitle={subtitle}
       sendCode={async (phone) => {
-        const r = await authApi.sendCode(phone)
-        if (r.ok === false) throw new Error('发送失败')
-        return { ok: r.ok ?? true, debug_code: r.debug_code ?? null }
+        try {
+          const r = await authApi.sendCode(phone)
+          if (r.ok === false) throw new Error('发送失败')
+          return { ok: r.ok ?? true, debug_code: r.debug_code ?? null }
+        } catch (e) {
+          // 老板 5-10 三期: SendCodeError 真带 status+detail · 真翻译友好文案
+          if (e instanceof SendCodeError) {
+            throw new Error(formatSendError(e.status, e.detail))
+          }
+          throw e
+        }
       }}
       verifyCode={async (phone, code) => {
         return authApi.verifyCode(phone, code)

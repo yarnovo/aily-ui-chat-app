@@ -3,6 +3,7 @@ export { AuthGuard } from './AuthGuard'
 export { LoginPage } from './LoginPage'
 export { ChatRoom } from './ChatRoom'
 export { makeAuthStore, login, logout, getJwt, getUser } from './auth'
+export { SendCodeError, formatSendError, ISV_ERROR_MAP } from './sendError'
 export type {
   ChatAppProps,
   ChatAppBrand,
