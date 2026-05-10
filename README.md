@@ -131,6 +131,48 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 }
 ```
 
+### sendCode 错友好文案 (老板 5-10 DEFECT-001 三期)
+
+prod 撞阿里云 dysmsapi 业务限流时 · 后端真返 `{"detail":"SMS 网关错误: isv.BUSINESS_LIMIT_CONTROL"}` HTTP 502。
+默认 `alert("send_code 502")` 老板看不懂。
+
+调用方 `sendCode` adapter 真抛 `SendCodeError` 真带 status+detail · LoginPage 内部 catch + `formatSendError` 真翻译 isv code → 友好中文 (`发送太频繁 · 1 小时最多 5 条 ...`)。
+
+```ts
+import { SendCodeError } from '@aily-ui/chat-app'
+
+const authApi = {
+  sendCode: async (phone: string) => {
+    const r = await fetch(`${API_BASE}/api/auth/send_code`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ phone }),
+    })
+    if (!r.ok) {
+      const body = await r.json().catch(() => ({}))
+      const retryAfterStr = r.headers.get('Retry-After')
+      throw new SendCodeError(
+        r.status,
+        body.detail,
+        retryAfterStr ? Number(retryAfterStr) : undefined,
+      )
+    }
+    return r.json()
+  },
+  // ...
+}
+```
+
+也可直接用纯函数:
+```ts
+import { formatSendError } from '@aily-ui/chat-app'
+formatSendError(502, 'isv.BUSINESS_LIMIT_CONTROL')
+// → '发送太频繁 · 1 小时最多 5 条 · 1 天最多 10 条 · 等等再试'
+```
+
+支持的 isv code (`ISV_ERROR_MAP`): `BUSINESS_LIMIT_CONTROL` · `MOBILE_NUMBER_ILLEGAL` · `SMS_SIGNATURE_ILLEGAL` · `SMS_TEMPLATE_ILLEGAL` · `AMOUNT_NOT_ENOUGH` · `OUT_OF_SERVICE` · `DAY_LIMIT_CONTROL` · `BLACK_KEY_CONTROL_LIMIT` · `MOBILE_COUNT_OVER_LIMIT`。
+未知 isv code 不吞错 · fallback 显原 detail。
+
 ## UAT 测试用例 (老板手机自跑)
 
 > 起新 agent 仓接 lib 后 · 老板手机访问 `https://m.<product>.agentaily.com` 真验:
