@@ -1,164 +1,91 @@
-# @aily-ui/chat-app
+# aily-ui-chat-app
 
-> ← 回 [aily-ui design system](https://yarnovo.github.io/aily-ui-core/) 总站
+> 回 [aily-ui design system](https://yarnovo.github.io/aily-ui-core/) 总站
 
-阿空 chat web app lib · OTP 手机号登录 + AuthGuard + ChatRoom 一体化 · 给所有 agent (xiaoxi / interviewer / 后续) 5 行 import 用。
+阿空 chat SPA · `/login` + `/home` (N agent 列表) + `/chat/:slug` (单 agent 对话) 三页 ·
+接 `@aily-ui` 组件库 · `@aily-ui/tokens` 暗色 · 部署 GitHub Pages.
 
 ## Demo
 
-[GitHub Pages 演示](https://yarnovo.github.io/aily-ui-chat-app/) (stub agent api · 真展示 UI)
+[https://yarnovo.github.io/aily-ui-chat-app/](https://yarnovo.github.io/aily-ui-chat-app/) (MOCK 模式 · 验证码 `123456` 任意手机号登)
 
-## 适用场景
+## 路由
 
-每个 agent 仓的 H5 前端 (`<product>-app`) 长得几乎一模一样:
+| 路径 | 说明 |
+|---|---|
+| `/login` | 手机号 + SMS 验证码 (接 platform-sso · cookie *.agentaily.com 共享) |
+| `/home` | N agent 列表 (`xiaoxi` / `interviewer` 硬编码 · 用 `ConversationItem` 渲) |
+| `/chat/:slug` | 单 agent 对话 · 接 agent endpoint mock SSE (Phase 2.5 切真 daemon) |
 
-- 强制 OTP 手机号登录 (`/api/auth/send-code` + `/api/auth/verify-code`)
-- localStorage 存 jwt + user
-- AuthGuard 启动 ping `/api/auth/me` 验有效
-- 单页对话 (Avatar + ChatLayout + ChatBubble + ChatInput + TypingIndicator)
-- header "重开" + "退出"
-- sessionStorage / `?s=` 持久化 session_id
+## 架构
 
-砍 ~500 行 hand-roll · 5 行 ChatApp + 注入 2 个 adapter.
-
-## 安装
-
-```bash
-npm i github:yarnovo/aily-ui-chat-app github:yarnovo/aily-ui-auth-login github:yarnovo/aily-ui-core
 ```
-
-## 用法 (xiaoxi-app 真示例)
-
-```tsx
-import React from 'react'
-import ReactDOM from 'react-dom/client'
-import { ChatApp } from '@aily-ui/chat-app'
-import '@aily-ui/core/style.css'
-import '@aily-ui/chat-app/style.css'
-
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'https://api.xiaoxi.agentaily.com'
-const AGENT_BASE = import.meta.env.VITE_AGENT_BASE_URL ?? 'https://agent.xiaoxi.agentaily.com'
-
-const authApi = {
-  sendCode: async (phone: string) => {
-    const r = await fetch(`${API_BASE}/api/auth/send-code`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ phone }),
-    })
-    if (!r.ok) throw new Error(`send ${r.status}`)
-    return r.json()
-  },
-  verifyCode: async (phone: string, code: string) => {
-    const r = await fetch(`${API_BASE}/api/auth/verify-code`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ phone, code }),
-    })
-    if (!r.ok) throw new Error(`verify ${r.status}`)
-    return r.json()
-  },
-  fetchMe: async (jwt: string) => {
-    const r = await fetch(`${API_BASE}/api/auth/me`, {
-      headers: { authorization: `Bearer ${jwt}` },
-    })
-    if (!r.ok) throw new Error(`me ${r.status}`)
-    return r.json()
-  },
-}
-
-const agentApi = {
-  run: async ({ sessionId, userMessage, jwt }: any) => {
-    const r = await fetch(`${AGENT_BASE}/agent/run`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        ...(jwt ? { authorization: `Bearer ${jwt}` } : {}),
-      },
-      body: JSON.stringify({ sessionId, userMessage }),
-    })
-    if (!r.ok) throw new Error(`run ${r.status}`)
-    return r.json()
-  },
-}
-
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <ChatApp
-    agentSlug="xiaoxi"
-    agentName="小喜"
-    authApi={authApi}
-    agentApi={agentApi}
-    introMessage="你好 · 我是小喜。\n你想找对象吗？跟我聊聊你 · 我帮你看看。"
-  />,
-)
+src/
+├── main.tsx                      React.render(StrictMode)
+├── App.tsx                       BrowserRouter + AuthProvider + Routes
+├── pages/
+│   ├── login/LoginPage.tsx       接 @aily-ui/auth-login LoginFlow
+│   ├── home/HomePage.tsx         @aily-ui/core ConversationItem 渲 agent 列表
+│   └── chat/ChatPage.tsx         @aily-ui/core ChatLayout/Bubble/Input/TypingIndicator
+├── auth/
+│   ├── AuthContext.tsx           cookie-based · 启动 ping /api/auth/me
+│   └── AuthGate.tsx              路由级 guard · unauthed 跳 /login
+├── api/
+│   ├── auth.ts                   sendCode / verifyCode / me / logout (MOCK 兼容)
+│   └── chat.ts                   SSE 真 stream agent endpoint (MOCK chunk)
+└── style.css                     用 var(--ak-*) · 不 hardcode 色
 ```
-
-## API
-
-### `<ChatApp>` props
-
-| Prop | Type | Default | 说明 |
-|---|---|---|---|
-| `agentSlug` | `string` | required | 例 `'xiaoxi'` · 用作 localStorage / sessionStorage key 前缀 |
-| `agentName` | `string` | required | header + login title 文字 (例 `'小喜'`) |
-| `authApi` | `AuthApiAdapter` | required | `{sendCode, verifyCode, fetchMe?}` |
-| `agentApi` | `AgentApiAdapter` | required | `{run}` 真发一轮 |
-| `introMessage` | `string` | `'你好 · 我是<agentName>。'` | assistant 第一句 |
-| `brand` | `{avatarName?, subtitle?}` | — | 可选 brand |
-| `forceLoggedOut` | `boolean` | `false` | e2e 调试用 · 强制清登录态 |
-
-### `AuthApiAdapter`
-
-```ts
-{
-  sendCode: (phone: string) => Promise<{ ok?: boolean; debug_code?: string | null }>
-  verifyCode: (phone: string, code: string) => Promise<{ jwt?: string; token?: string; user?: AuthUser }>
-  fetchMe?: (jwt: string) => Promise<{ user: AuthUser }>   // 不接 → 跳 ping me
-}
-```
-
-### `AgentApiAdapter`
-
-```ts
-{
-  run: (params: {
-    sessionId: string
-    userMessage: string
-    userId?: string | null
-    jwt?: string | null
-    onChunk?: (delta: string) => void   // SSE 流场景 (interviewer)
-  }) => Promise<{ final_text: string }>
-}
-```
-
-## UAT 测试用例 (老板手机自跑)
-
-> 起新 agent 仓接 lib 后 · 老板手机访问 `https://m.<product>.agentaily.com` 真验:
-
-1. **未登录态** · 看到登录页 (`<agentName>` 标题 + 手机号输入框)。
-2. **OTP 发送** · 输 11 位手机号点"发验证码"· 收到短信 (debug 模式直显)。
-3. **登录成功** · 输验证码 · 跳到对话页 · 看到 intro 消息。
-4. **对话** · 输 "你好" · 看到 typing 动画 + assistant 回复。
-5. **重开** · 点"重开" · 历史清空 · session_id 变。
-6. **退出** · 点"退出" · 回到登录页 · localStorage 清掉。
-7. **刷新续上** · 登录后刷新 · 不重新登 (jwt 在 localStorage)。
-8. **暗色** · 系统切暗色 · UI 跟着切。
-
-## 设计原则
-
-- **OTP 不是 OIDC** · xiaoxi/interviewer 真线上是 OTP + JWT · 不引 `oidc-client-ts` (lib 砍 50KB)
-- **adapter 注入** · `authApi` / `agentApi` 由调用方自实现 · lib 不写死 endpoint · 不写死 fetch shape
-- **slug-scoped storage** · `<slug>_jwt` / `<slug>_auth_user` · 多 agent 同浏览器互不干扰
-- **var(--ak-\*) only** · 不 hardcode 色 · 接 `@aily-ui/tokens` 暗色自动跟随
 
 ## 开发
 
 ```bash
-npm install
-npm test          # vitest run
-npm run typecheck # tsc --noEmit
+npm install            # 装依赖 (.npmrc · legacy-peer-deps=true)
+npm run dev            # vite dev server · http://localhost:5173/ (root base)
+npm run build          # vite build → dist/ (base = /aily-ui-chat-app/)
+npm run preview        # vite preview · 注意 vite preview 不 serve base 子路径
+                       # 真验生产路径用 python3 -m http.server 模拟 GH Pages
+npm test               # vitest run
+npm run typecheck      # tsc --noEmit (源码 type check · 不 build)
 ```
+
+### 环境变量
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `VITE_MOCK` | `1` (chat) / `''` (auth) | `1` = 全 mock · `0` = 真后端 |
+| `VITE_SSO_API` | `https://api.sso.agentaily.com` | platform-sso endpoint |
+| `VITE_AGENT_API` | `https://agent.api.agentaily.com` | agent runtime endpoint |
+
+GH Pages CI build 时强制 `VITE_MOCK=1` · demo 真不依赖任何后端。
+
+## 部署
+
+`main` push → `.github/workflows/pages.yml` GHA build → publish `dist/` 到 GH Pages。
+SPA 子路径 fallback: build 时 `cp dist/index.html dist/404.html` 让 react-router 任意路径都能落地。
+
+## UAT 测试用例 (老板手机自跑)
+
+> 访问 `https://yarnovo.github.io/aily-ui-chat-app/` 真验:
+
+1. **登录页** · 看到"阿空"标题 + 手机号输入框
+2. **OTP 发送** · 输 11 位手机号 (任意)点"发验证码"· alert 真显 `123456` (MOCK)
+3. **OTP 校验** · 输 `123456` · 跳 `/home`
+4. **agent 列表** · 看到阿空小喜 + 阿空小问 2 张卡
+5. **进入 chat** · 点小喜 · 跳 `/chat/xiaoxi` · 看到 intro 消息
+6. **对话** · 输 "你好" · 看到 typing 动画 + assistant 回复 (mock SSE chunk)
+7. **重开** · 点"重开" · 历史清空 · session_id 变
+8. **返回** · 点"←" · 回 `/home`
+9. **退出** · `/home` 点"退出" · 回 `/login` · localStorage 清掉
+10. **暗色** · 系统切暗色 · UI 跟着切
+
+## 设计原则
+
+- **cookie-based · 不 OIDC PKCE** · `*.agentaily.com` 顶级 cookie 共享 · `credentials: 'include'`
+- **不存 jwt · 不读 localStorage** · MOCK 模式例外 (无后端)
+- **var(--ak-\*) only** · 不 hardcode 色 · 接 `@aily-ui/tokens` 暗色自动跟随
+- **目录即架构** · pages / auth / api 三段分离 · 不在 1 个文件铺平
+- **接 aily-ui · 不 hand-roll** · LoginFlow / ConversationItem / ChatLayout / ChatBubble / ChatInput / TypingIndicator / Avatar 全 import
 
 ## License
 
-UNLICENSED · 阿空内部.
+UNLICENSED · 阿空内部

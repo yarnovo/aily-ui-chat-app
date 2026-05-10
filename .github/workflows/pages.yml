@@ -1,4 +1,4 @@
-name: Deploy demo to GitHub Pages
+name: Deploy SPA to GitHub Pages
 
 on:
   push:
@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -22,15 +22,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install
+      - name: Build SPA
+        env:
+          # GH Pages demo · MOCK 模式 · 真不依赖后端
+          VITE_MOCK: '1'
+        run: npm run build
+      - name: SPA 404 fallback (GH Pages 子路径 + browser router)
+        run: cp dist/index.html dist/404.html
       - uses: actions/configure-pages@v5
-      - name: Build site
-        run: |
-          mkdir -p _site/src
-          cp demo/index.html _site/index.html
-          cp src/ChatApp.css _site/src/ChatApp.css
-          sed -i 's|../src/ChatApp.css|src/ChatApp.css|g' _site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
+          path: dist
       - id: deployment
         uses: actions/deploy-pages@v4
